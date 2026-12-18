@@ -13,6 +13,11 @@ redistribute your new version, it MUST be open source.
 -----------------------------------------------------------*/
 #include "SystemTrayHelper.h"
 #include "AppDelegate.h"
+#include <wtsapi32.h>
+#pragma comment(lib, "Wtsapi32.lib")
+
+// defined in OpenKey.cpp: rebuilds Ctrl/Shift/Alt/Win state after lock/unlock, logon, etc.
+extern void OpenKeyResyncModifierState();
 
 #define WM_TRAYMESSAGE (WM_USER + 1)
 #define TRAY_ICONUID 100
@@ -79,6 +84,19 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
 	switch (message) {
 	case WM_CREATE:
 		taskbarCreated = RegisterWindowMessage(_T("TaskbarCreated"));
+		// get notified on lock/unlock/logon so we can reset stale modifier keys
+		WTSRegisterSessionNotification(hWnd, NOTIFY_FOR_THIS_SESSION);
+		break;
+	case WM_WTSSESSION_CHANGE:
+		switch (wParam) {
+		case WTS_SESSION_LOCK:
+		case WTS_SESSION_UNLOCK:
+		case WTS_SESSION_LOGON:
+		case WTS_CONSOLE_CONNECT:
+		case WTS_REMOTE_CONNECT:
+			OpenKeyResyncModifierState();
+			break;
+		}
 		break;
 	case WM_USER+2019:
 		AppDelegate::getInstance()->onControlPanel();
